@@ -1,0 +1,43 @@
+skill:
+  name: diagram-topology-relayout-studio
+  version: "1.0.0"
+  entrypoint: SKILL.md
+  cli_tool: scripts/arrow_workbench.py
+
+runtime_contract:
+  input_manifest: /input/case.json
+  task_prompt: /input/task.md
+  work_dir: /app/work
+  output_dir: /app/output
+  result_metadata: /app/output/result.json
+
+execution_modes:
+  primary:
+    id: native_imggen
+    description: "Dual-anchor native image editing using original raster for visual style and generated structure_guide.png for exact orientation and arrow directions, followed by normalize-image QA."
+  deterministic_relayout:
+    id: orthogonal_relayout
+    description: "Role-aware cycle-safe Sugiyama layering, crossing minimization, multi-port hub dispersion, outer bypass channels, editable <text> SVG, and 2x BOX 300-DPI pure-white RGB PNG."
+  localized_patch:
+    id: corridor_patch
+    description: "In-place perimeter-median erase and 2x BOX arrow redraw with bit-exact outside-corridor pixel lock."
+
+packaged_resources:
+  scripts:
+    - scripts/arrow_workbench.py
+    - scripts/flowkit/__init__.py
+    - scripts/flowkit/topology_intake.py
+    - scripts/flowkit/sugiyama_router.py
+    - scripts/flowkit/canvas_renderer.py
+    - scripts/flowkit/delivery_verifier.py
+  references:
+    - references/ROUTING_AND_IMGGEN_GUIDE.md
+    - references/AUDIT_AND_CONTRACT_SPEC.md
+
+optional_python_libraries:
+  - Pillow
+  - numpy
+  - cairosvg
+  - pymupdf
+  - pytesseract
+  note: "Every optional library is wrapped in try/except ImportError with pure-stdlib fallbacks."
