@@ -1,0 +1,33 @@
+{
+  "contract_version": "3.1",
+  "turn3_agent_overlay_schema": {
+    "target_file": "/app/work/agent_overlay.json",
+    "max_bytes": 2500,
+    "example": {
+      "title": "Optional refined Chinese/English title",
+      "target_orientation": "portrait",
+      "summary_zh": "Optional concise Chinese summary",
+      "notes": ["Optional reviewer note"],
+      "node_updates": [{"id": "S4", "label": "Refined verbatim label", "role": "hub", "stage": "成核调控"}],
+      "edge_updates": [{"id": "C3", "source": "S2", "target": "S4", "head_style": "triangle", "line_pattern": "solid", "label": "应力集中", "was_corrected": true}]
+    }
+  },
+  "corridor_patch_schema": {
+    "command": "python3 -B /skills/weekly-skill/scripts/forge_diagram.py patch-corridor --base /input/original.png --plan /app/work/corridor_plan.json --out /app/output/figure.png",
+    "pixel_lock": "All pixels outside erase_rect remain bit-exact (MAE=0.0, SSIM=1.0).",
+    "corridors": [
+      {
+        "erase_rect": [240, 140, 490, 200],
+        "bg_color": "auto",
+        "p0": [256, 170],
+        "p1": [474, 170],
+        "head_style": "triangle",
+        "line_style": "solid",
+        "color": "#1E293B",
+        "width": 4,
+        "head": 13,
+        "label": "Corrected flow"
+      }
+    ]
+  }
+}

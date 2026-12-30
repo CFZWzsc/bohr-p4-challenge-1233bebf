@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="520" viewBox="0 0 980 520">
+  <rect x="0" y="0" width="980" height="520" fill="#FFFFFF"/>
+  <rect id="node-B1" x="40" y="210" width="160" height="68" fill="#EFF6FF" stroke="#1E3A8A"/>
+  <text x="120" y="248" text-anchor="middle" font-size="13">高通量 Li⁺ 电解质迁移流</text>
+  <rect id="node-B2" x="250" y="95" width="170" height="68" fill="#F5F3FF" stroke="#4C1D95"/>
+  <text x="335" y="133" text-anchor="middle" font-size="13">LLZO 晶界电子电导漏通道</text>
+  <rect id="node-B3" x="250" y="330" width="170" height="68" fill="#ECFEFF" stroke="#155E75"/>
+  <text x="335" y="368" text-anchor="middle" font-size="13">原位 LiF/Li₃N 富氮保护层</text>
+  <rect id="node-B4" x="480" y="210" width="180" height="72" fill="#FFFBEB" stroke="#92400E"/>
+  <text x="570" y="250" text-anchor="middle" font-size="13">界面电荷与应力汇聚枢纽 (ΔG)</text>
+  <rect id="node-B5" x="485" y="380" width="170" height="64" fill="#FEF2F2" stroke="#991B1B"/>
+  <text x="570" y="416" text-anchor="middle" font-size="13">堆叠预压与柔性缓冲调控</text>
+  <rect id="node-B6" x="720" y="130" width="175" height="68" fill="#F8FAFC" stroke="#1E293B"/>
+  <text x="807" y="168" text-anchor="middle" font-size="13">多尺度微孔隙自愈合重塑</text>
+  <rect id="node-B7" x="720" y="310" width="190" height="72" fill="#ECFDF5" stroke="#065F46"/>
+  <text x="815" y="350" text-anchor="middle" font-size="13">无枝晶致密 Li 沉积层 (CE ≥ 99.2%)</text>
+  <line id="R3" x1="420" y1="130" x2="480" y2="230" marker-start="url(#rev)" stroke="#1E293B" stroke-width="2"/>
+  <line id="R4" x1="420" y1="360" x2="480" y2="260" marker-start="url(#rev)" stroke="#1E293B" stroke-width="2"/>
+  <line id="R7" x1="660" y1="230" x2="720" y2="170" stroke="#1E293B" stroke-width="2"/>
+</svg>

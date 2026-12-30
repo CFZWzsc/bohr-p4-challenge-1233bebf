@@ -1,0 +1,6 @@
+{
+  "background": "#FFFFFF",
+  "target_orientation": "portrait",
+  "min_wcag_contrast": 4.5,
+  "dpi": 300
+}

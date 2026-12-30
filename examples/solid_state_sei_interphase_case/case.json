@@ -1,0 +1,28 @@
+{
+  "case_id": "demo-llzo-sei-interphase-001",
+  "topic_id": "G02",
+  "title": "Li₇La₃Zr₂O₁₂ 固态锂金属电池界面 SEI 演化与枝晶抑制机理图重排",
+  "task_file": "/input/task.md",
+  "input_files": [
+    {"path": "/input/capability_scope.json"},
+    {"path": "/input/font_rules.json"},
+    {"path": "/input/style.json"},
+    {"path": "/input/relations.json"},
+    {"path": "/input/source_diagram.svg"},
+    {"path": "/input/task.md"}
+  ],
+  "output_contract": {
+    "figure": {
+      "type": "path",
+      "required": true,
+      "value": "figure.png"
+    },
+    "changes": {
+      "type": "path",
+      "required": true,
+      "value": "changes.md"
+    }
+  },
+  "output_root": "/app/output",
+  "capability_scope": "/input/capability_scope.json"
+}

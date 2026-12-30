@@ -1,0 +1,7 @@
+{
+  "primary_font": "DejaVu Sans",
+  "cjk_font": "Noto Sans CJK SC",
+  "min_font_size_px": 12,
+  "dpi": 300,
+  "preserve_unicode_sub_sup": true
+}

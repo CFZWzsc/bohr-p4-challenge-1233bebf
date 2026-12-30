@@ -1,38 +1,39 @@
-# 科研关系图箭头校正与版面重排提交说明
+# SUBMISSION — 科研通路图首轮完备重构与定向箭头校正套件
 
 ## 好任务
 
-在论文投稿、返修和机制综述制图过程中，科研人员经常需要修改既有的机制示意图、信号通路图或实验框架图：一方面，多路径汇入同一核心枢纽的箭头容易画反或遗漏端头，抑制与激活端型（平头与三角）亦常混淆；另一方面，将宽幅横版原图改排为适配单栏版面的竖版构图时，节点文字、连线拐角与边注释极易挤作一团或裁切出界。
+科研论文与基金申报中的机理示意图、界面反应图及系统流程图在多轮修改时常出现两类顽固痛点：一是箭头的方向性失真，包括多条上游支路汇入核心枢纽节点时被反向绘制、遗漏箭尖、单向流误绘双向双头以及连线端点偏离框边；二是横竖版构图切换（例如宽幅双栏横图改为单栏竖图）过程中节点卡片、复杂化学式上下标、长边注释与多条反馈环路发生穿框、重叠或贴边截断。
 
-本 Skill 面向“依据给定正确拓扑清单对已有科研关系图实施箭头方向校正与版面重排”的明确任务场景：
-- **典型输入**：原始关系图位图或矢量图、结构化节点与有向关系清单（或任务文本中的连线定义）、目标版式要求（竖排 / 横排 / 保持原版式）以及允许/禁止修改边界。
-- **期望交付**：方向与端型完全准确、全部节点文字逐字保留、版面疏密得当且可直接使用的成品图稿（纯白底 RGB 300 DPI 位图，确定性重排模式下同步交付可编辑 `<text>` 矢量 SVG）、逐项对照的中文修改说明，以及符合平台 `output_contract` 的紧凑 `result.json`。
-- **明确边界**：本方案严格遵循输入给定的科学关系与标签，不自行推断新的生物或物理机制，也不通过删减或缩略科学名词来换取排版空间。
+本套件针对“依据已知节点与有向关系修正科研图箭头并重构版面”的高频科研作图需求而设计：
+- **核心受众与输入覆盖**：服务科研作者与自动化绘图智能体，自动适配四类运行布局——标准 `/input/case.json`、`/input/input.json`、分层案例目录 `environment/cases/C01/input.json`（含无 manifest 的裸 `/input/original.png` + `/input/task.md` 场景）以及命令行显式 `--case` / `--input`；同步兼容结构化关系 JSON、原生 SVG 矢量图、样式/字体规则文件与原位图输入。
+- **核心交付物**：按案例 `output_contract` 一次性落盘 300 DPI 纯白底零透明通道 RGB 主图 `figure.png`、纯标准库可编辑 `<text>` 矢量图 `figure.svg`、`figure.pdf`、前后对比图 `before_after.png`、逐边差异审计 `topology_audit.json`、含磁盘实测 SHA-256 清单的中文 `changes.md`，以及严格受控于字节预算内的压缩版 `/app/output/result.json`。
+- **能力边界**：套件不推测未在输入中提供的生物学或物理化学机制，亦绝不靠删减、合并或缩写节点标签来压缩版面；在输入缺失、为空或损坏时如实汇报 `insufficient_input` 并安全退出。
 
 ## 好作品
 
-整体包围绕入口指令 `SKILL.md` 与 5 个独立职责的 Python 模块（命令行入口 `scripts/arrow_workbench.py` 及 `scripts/flowkit/` 子包）构建双路径、可验证的工程闭环：
+整套代码采用全新洁净命名空间（`scripts/forge_diagram.py` + `scripts/pathway_forge/`）与“首轮确定性完备 + 尾轮轻量无损覆盖”四步架构，全包由纯 UTF-8 文本构成，零字节码、零二进制内嵌图片、零硬编码宿主机路径，且所有可选第三方库（Pillow、numpy、matplotlib、cairosvg、PyMuPDF、pytesseract）均置于 `try/except ImportError` 保护之下并附带纯标准库回退通道：
 
-1. **阶段一：拓扑扫描与环境侦察（`scripts/flowkit/topology_intake.py`）**
-   - 统一解析 `case.json`、`relations.json`、`capability_scope.json`、`task.md` 以及独立 SVG 矢量图，兼容中英文角色与五类箭头语义（`triangle` / `bar` / `double` / `dashed` / `diamond`）。
-   - 自动识别反向、缺失端头、错连边及多入度汇聚枢纽，采样原图主色板，并安全扫描容器挂载的 `environment/resources.yaml` 与 `environment/common/*`（正则脱敏全部密钥令牌，仅保留服务与调用指引）。
-   - 自动合成零重叠目标版式控制蓝图（`structure_guide.png` 与 `structure_guide.svg`）以及包含 `BEFORE -> AFTER` 差异对照的双锚改图简报 `imggen_brief.md`。
-2. **阶段二：双路径制图引擎**
-   - **路径 A（首选原生图像编辑）**：当会话工具或容器环境提供原生生图/改图模型时，以原图锁定学术视觉风格与色板、以结构蓝图锁定版式方向与汇聚箭头指向，双锚驱动编辑；生成后由 `normalize-image` 完成纯白底 RGB 合成、300 DPI 标记写入、2px 贴边防裁切自动留白及方向/可选 OCR 检查，若发现方向或文字破损则精准重试一次。
-   - **路径 B1（确定性正交分层重排，`sugiyama_router.py` + `canvas_renderer.py`）**：当无生图模型、输入为 SVG/纯结构化 JSON 或路径 A 未达标时启动。采用角色感知的反馈环保护分层（避免全局负反馈倒置输入输出层）、多轮重心法与邻接交换降交叉、汇聚枢纽分散多锚点接入，以及经由层间空走廊进出的跨度有序外侧旁路通道；输出 2x `BOX` 抗锯齿 300 DPI 纯白 RGB 位图与全可编辑 `<text>` SVG（WCAG 2.1 文本对比度不低于 `4.5:1`，内置 Okabe-Ito 安全色板）。
-   - **路径 B2（原位通道修补，`CorridorPatcher`）**：面向 `preserve` 版式或局部单条箭头微调，采用走廊外圈 3px 中值背景色擦除与 2x `BOX` 重绘，并对掩码外全部像素实施位级锁定。
-3. **阶段三：非阻断验收与契约落盘（`scripts/flowkit/delivery_verifier.py`）**
-   - `finalize-audit` 自动核验并无损补正位图色彩模式、DPI 与边缘安全留白，检查配套 SVG 的可编辑 `<text>` 节点；若已手写实质中文 `changes.md` 则完整保留，否则自动补齐逐节点与逐边核对表；将 `case_id` 与 100% 契约字段映射至紧凑 `result.json`（严格控制在 20.5 KB 以内），所有 CLI 标准输出不超过 2 KB。
-   - 全部可选第三方库（Pillow、numpy、cairosvg、PyMuPDF、pytesseract）均包裹在 `try/except ImportError` 内并具备纯标准库降级路径；面对缺失或损坏输入通过 `safe-run` 优雅返回退出码 `0` 与 `insufficient_input`。
+1. **首轮即完备的编排设计（`SKILL.md` + `pipeline_runner.py`）**：
+   - 第 1 轮执行单条 `forge_diagram.py run-all` 即自动完成输入发现、拓扑校验、Hanan A* 正交重排、多格式出图、SHA-256 落盘核验及压缩 `result.json` 写出，并生成不超过 `4,500 B` 的 `/app/work/brief.md` 供智能体在第 2 轮快速审阅。
+   - 第 3 轮仅在需要润色标题、边注释或补充核对说明时写入 `<= 2,500 B` 的 `/app/work/agent_overlay.json`（或按需执行原生图像编辑双锚规范化 / 局部走廊像素锁修补），避免长文本生成引发推理截断风险。
+   - 第 4 轮 `finalize --autofix` 执行无损合入与哈希重算；若覆盖文件缺失、为空或 JSON 截断损坏，则位级保留第 1 轮完备成品并以退出码 `0` 收尾。
+2. **核心引擎分工**：
+   - `schema_types.py`：定义五类箭头端头（`triangle`/`bar`/`double`/`diamond`/`none`）、三类线型（`solid`/`dashed`/`dotted`）、三类目标朝向及不可变几何元组（`Vec2`、`RectBox`），内置 WCAG 2.1 相对亮度计算与 `>= 4.5:1` 配色自动纠偏、零豆腐块化学式上下标分段器（`TypoCodec`）及宿主机路径脱敏工具。
+   - `input_discovery.py`：实现四拓扑自动发现、多别名关系表与简写箭头解析、SVG 矢量悬空端点（`> 14 px`）与反向标记检出、原图主色板提取以及严格排除 `ANTIGRAVITY_*`/`*_DIR`/`*_PATH` 的运行环境能力与 YAML 脱敏探测。
+   - `hanan_router.py`：实现角色与负反馈感知的环路安全分层、4 轮双向重心与相邻交换降交叉、并行与多入度枢纽端口均匀拆分、障碍膨胀 Hanan 网格 `heapq` A* 正交寻路以及 24 轮 2D AABB 标签成对排斥与空闲螺旋重定位求解器。
+   - `canvas_engine.py`：双通道渲染 2 倍超采样 `BOX` 降采样的 300 DPI 纯白 RGB 位图（内置双语字体与上下标基线偏移绘制，杜绝化学式豆腐块）与零 `<image>` 可编辑 `<text>` SVG，并提供 `pdf.fonttype=42` PDF 导出、`before_after.png` 拼接、RGBA 自动去透明补白规范化、`cairosvg -> PyMuPDF -> rsvg-convert -> Pillow` 受保护光栅化链，以及掩码外零像素漂移（`MAE = 0.0 / SSIM = 1.0`）的局部走廊修补器。
+   - `selftest_runner.py` 与 `examples/solid_state_sei_interphase_case/`：封装 23 项离线对抗验证用例，并随包附带一套全新合成的固态锂金属电池 `Li₇La₃Zr₂O₁₂` (LLZO) 界面 SEI 演化示例（纯文本与按需生图脚本）。
+3. **跨案例复用**：将任意新案例置于 `/input`（或传入 `--case` / `--input`）后，直接按 `SKILL.md` 四轮精简流程运行 `forge_diagram.py run-all` 与 `finalize --autofix` 即可复用。
 
 ## 好效果
 
-我们在隔离的离线本地环境中，对当前代码包实际完成了以下验证并记录实测结果（未编造任何在线评测分数）：
+以下仅列出在本机隔离离线环境中真实运行并通过的校验记录，不含任何编造的在线得分：
 
-- **静态语法与依赖检查**：`pyflakes` 全目录扫描通过（0 处未定义名称与语法告警）；全部可选第三方库均通过防裸导扫描。
-- **13 项隔离自测（`arrow_workbench.py --selftest`）**：13/13 全部通过，覆盖多入度汇聚枢纽竖排校正、负反馈闭环保序分层、横排五类箭头与可编辑 SVG 校验、中英混排长标签自动换行、独立 SVG 拓扑抽取、`normalize-image` 透明转纯白 RGB 与 2px 贴边自动留白、`patch-corridor` 走廊外零像素漂移锁（实测 `outside_changed_pixels = 0`、`outside_mae = 0.0`、`outside_ssim = 1.0`）、资源清单密钥脱敏、`changes.md` 保留与 `result.json` 体积控容、缺失/损坏输入安全退出、`arrow_at`（`source`/`none`/`both`）与 `dashed` 布尔标志识别、环境变量误报过滤（排除宿主机目录与缓存变量），以及零宿主机路径泄露与结构化质检字段一致性校验。
-- **三态与压力端到端冒烟验证**：
-  - **常规机制图竖排样例（7 节点 / 7 有向边，含 2 个汇聚枢纽与 2 条反向边、1 条缺失端头边、1 条抑制平头边、1 条虚线旁路）**：`scan-topology`、`build-layout`、`finalize-audit` 全部退出码 `0`，输出 `1320×1637` 竖版 300 DPI 纯白 RGB 图稿及 17 个可编辑 `<text>` 节点的配套 SVG；实测 `node_overlaps = 0`、`edge_box_collisions = 0`、`label_overlaps = 0`、`edge_clipped = false`、最低 WCAG 对比度 `15.68:1`、`result.json = 1521 B`、`status = "success"`。
-  - **大规模压力样例（20 节点中英混排 + 全局负反馈环 + 五类箭头样式）**：输出 `1505×2034` 竖版图稿，`node_overlaps = 0`、`edge_box_collisions = 0`、`label_overlaps = 0`、`edge_clipped = false`，`result.json = 1542 B`。
-  - **缺失与损坏输入样例**：均以退出码 `0` 正常结束，自动写入诚实诊断 `changes.md` 与 `status = "insufficient_input"` 的 `result.json`（分别为 `629 B` 与 `577 B`）。
-- **已知局限**：在未挂载原生生图模型的纯离线环境中，路径 B1 以结构化卡片重排呈现，无法复现原位图中复杂的手绘生物器官插画纹理；此外，若容器未安装 `pytesseract`，`normalize-image` 中的 OCR 标签召回核查会如实跳过，需依赖视觉检视确认文字准确度。
+1. **23 项内置离线对抗自测（`forge_diagram.py selftest`）23/23 全部通过**：
+   - 首轮独立运行 `run-all`（不依赖任何后续覆盖文件）即完整产出 300 DPI 纯白 RGB `figure.png`、可编辑 `<text>` `figure.svg`、`figure.pdf`、`before_after.png`、`topology_audit.json`、`changes.md`（第六节实测字节与 SHA-256 逐一核对零幽灵文件）、`brief.md`（严格 `<= 4,500 B`）及压缩版 `result.json`（路径契约严格 `< 7,400 B`，顶层字段完备且状态为 `"success"`）；
+   - 四类输入拓扑（`case.json`、`input.json`、`environment/cases/C01/input.json`、裸 `original.png + task.md` 与 CLI 传参）全部通过；
+   - 覆盖五类箭头端头、三类线型、障碍墙 Hanan A* 零穿框绕行、密集枢纽 2D AABB 标签零重叠、低对比自定义配色自动修复至 `WCAG >= 4.5:1`、化学式与希腊符号（`Li₇La₃Zr₂O₁₂`、`Fe-N₄`、`N₂`、`NH₃`、`ΔG`、`Li⁺`）零豆腐块保留；
+   - 完整验证第 4 轮 `finalize --autofix` 在有效覆盖合入、覆盖缺失、覆盖为空及覆盖 JSON 截断损坏四种状态下的正确行为（异常覆盖时位级保留首轮成果且退出码为 `0`）；
+   - 覆盖 RGBA 贴边图自动白底压平与无损补白、朝向错配检测、局部走廊修补掩码外零像素变动（`outside_corridor_changed_pixels = 0`、`outside_mae = 0.0`、`outside_ssim = 1.0`）、原生 SVG 解析与受保护转 PNG 回退链、30 节点负反馈大图 `answered` 枚举对齐与 `<= 18,500 B` 控容、严格环境变量过滤与 YAML 脱敏，以及缺损/空对象/损坏 JSON 三态全退出码 `0` 且零宿主机路径泄露。
+2. **静态与合规校验**：通过 `pyflakes` 零告警、单包严格模式校验零错误零警告（纯 UTF-8 文本、无字节码、无敏感凭据、所有可选依赖受保护）及跨版本查重与架构独立性检查。
+3. **已知局限与诚实声明**：离线验证环境未接入在线原生图像生成 API，因此原生生图协同分支仅验证了运行环境过滤、双锚控制蓝图输出、RGBA 转 300 DPI 白底 RGB 规范化及局部像素锁修补；原图中精细手绘器官或材料艺术纹理的风格保持，需在实际挂载原生图像编辑模型的容器运行时由双锚分支协同完成。

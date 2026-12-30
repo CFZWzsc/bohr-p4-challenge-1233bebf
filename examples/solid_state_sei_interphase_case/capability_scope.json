@@ -1,0 +1,13 @@
+{
+  "allowed_operations": [
+    "fix_reversed_and_missing_arrowheads",
+    "remove_redundant_double_arrow",
+    "landscape_to_portrait_orthogonal_relayout",
+    "multi_port_hub_separation"
+  ],
+  "forbidden_operations": [
+    "delete_or_merge_scientific_nodes",
+    "alter_chemical_formulas_or_units",
+    "invent_unlisted_electrochemical_steps"
+  ]
+}

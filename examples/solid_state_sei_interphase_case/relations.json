@@ -1,0 +1,24 @@
+{
+  "title": "Li₇La₃Zr₂O₁₂ (LLZO) 固态电池界面 SEI 演化与锂枝晶抑制机制（竖排校正版）",
+  "target_orientation": "portrait",
+  "nodes": [
+    {"id": "B1", "label": "高通量 Li⁺ 电解质迁移流", "role": "input", "stage": "离子输运"},
+    {"id": "B2", "label": "LLZO 晶界电子电导漏通道", "role": "catalyst", "stage": "界面活化"},
+    {"id": "B3", "label": "原位 LiF/Li₃N 富氮保护层", "role": "interphase", "stage": "界面活化"},
+    {"id": "B4", "label": "界面电荷与应力汇聚枢纽 (ΔG)", "role": "hub", "stage": "成核调控"},
+    {"id": "B5", "label": "堆叠预压与柔性缓冲调控", "role": "regulator", "stage": "成核调控"},
+    {"id": "B6", "label": "多尺度微孔隙自愈合重塑", "role": "process", "stage": "稳定沉积"},
+    {"id": "B7", "label": "无枝晶致密 Li 沉积层 (CE ≥ 99.2%)", "role": "output", "stage": "稳定沉积"}
+  ],
+  "edges": [
+    {"id": "R1", "source": "B1", "target": "B2", "kind": "catalysis", "label": "晶界渗透"},
+    {"id": "R2", "source": "B1", "target": "B3", "kind": "bidirectional", "label": "可逆配位"},
+    {"id": "R3", "source": "B2", "target": "B4", "kind": "flow", "arrow_at": "source", "label": "局部场强集中"},
+    {"id": "R4", "source": "B3", "target": "B4", "kind": "flow", "arrow_at": "source", "label": "均流导引"},
+    {"id": "R5", "source": "B5", "target": "B4", "kind": "inhibition", "label": "抑制枝晶成核"},
+    {"id": "R6", "source": "B2", "target": "B6", "kind": "indirect", "dashed": true, "label": "微裂纹旁路"},
+    {"id": "R7", "source": "B4", "target": "B6", "kind": "transport", "arrow_at": "none", "label": "连续离子扩散"},
+    {"id": "R8", "source": "B6", "target": "B7", "kind": "flow", "arrow_at": "both", "label": "致密平整沉积"},
+    {"id": "R9", "source": "B3", "target": "B5", "kind": "weak_coupling", "dotted": true, "label": "模量耦合"}
+  ]
+}
