@@ -1,8 +1,8 @@
-"""Clean-room Wave-3 scientific pathway diagram relayout and arrow-correction toolkit."""
+"""Clean-room Wave-4 Paradigm-2 scientific pathway diagram relayout and arrow-correction toolkit."""
 
 from __future__ import annotations
 
-__version__ = "3.0.0"
+__version__ = "4.0.0"
 
 from .schema_types import (
     AuditItem,

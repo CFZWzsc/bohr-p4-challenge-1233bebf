@@ -521,10 +521,24 @@ class TypoCodec:
 
     @classmethod
     def tokenize_formula_safe(cls, text: str) -> list[str]:
-        """Tokenize text while keeping formulas (Fe-N₄, Li₇La₃Zr₂O₁₂, α-Fe₂O₃, 300–450) intact."""
+        """Tokenize text while keeping formulas (Fe-N₄, Li₇La₃Zr₂O₁₂) and short parentheticals ((FE ≥ 94%)) intact."""
+        s = text.strip()
         tokens: list[str] = []
         buf: list[str] = []
-        for ch in text.strip():
+        idx = 0
+        n = len(s)
+        while idx < n:
+            ch = s[idx]
+            if ch in "(（":
+                close_ch = ")" if ch == "(" else "）"
+                end_pos = s.find(close_ch, idx + 1)
+                if end_pos != -1 and (end_pos - idx) <= 22 and ch not in s[idx + 1 : end_pos]:
+                    if buf:
+                        tokens.append("".join(buf))
+                        buf = []
+                    tokens.append(s[idx : end_pos + 1])
+                    idx = end_pos + 1
+                    continue
             if ch.isspace():
                 if buf:
                     tokens.append("".join(buf))
@@ -537,6 +551,7 @@ class TypoCodec:
                 tokens.append(ch)
             else:
                 buf.append(ch)
+            idx += 1
         if buf:
             tokens.append("".join(buf))
         return tokens
@@ -584,7 +599,8 @@ class PathHygiene:
     """Atomic JSON I/O, SHA-256 verification, and strict host-path redaction."""
 
     HOST_PATTERNS = (
-        re.compile(r"[A-Za-z]:\\[^\s\"'<>|]+"),
+        re.compile(r"(?<![A-Za-z0-9_])[A-Za-z]:\\(?![ntr\"\\])[^\s\"'<>|]+"),
+        re.compile(r"(?<![A-Za-z0-9_])[A-Za-z]:\\\\[^\s\"'<>|]+"),
         re.compile(r"/(?:Users|home|mnt|Volumes)/[^/\s\"'<>|]+/[^\s\"'<>|]*"),
     )
 
@@ -610,13 +626,26 @@ class PathHygiene:
         except Exception as exc:
             return None, f"json_error:{type(exc).__name__}"
 
-    @staticmethod
-    def write_json_atomic(path: Path, data: Any, *, minify: bool = False) -> int:
+    @classmethod
+    def _scrub_obj(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return cls.redact_host_paths(value)
+        if isinstance(value, dict):
+            return {k: cls._scrub_obj(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [cls._scrub_obj(v) for v in value]
+        if isinstance(value, tuple):
+            return [cls._scrub_obj(v) for v in value]
+        return value
+
+    @classmethod
+    def write_json_atomic(cls, path: Path, data: Any, *, minify: bool = False) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
+        clean = cls._scrub_obj(data)
         body = (
-            json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str)
+            json.dumps(clean, ensure_ascii=False, separators=(",", ":"), default=str)
             if minify
-            else json.dumps(data, ensure_ascii=False, indent=2, default=str)
+            else json.dumps(clean, ensure_ascii=False, indent=2, default=str)
         ) + "\n"
         encoded = body.encode("utf-8")
         tmp = path.with_name(path.name + ".tmp")

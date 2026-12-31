@@ -260,8 +260,10 @@ class HananOrthogonalSolver:
             if c.src == c.dst:
                 back_ids.add(c.cid)
                 continue
-            # Explicit feedback from output/regulator back to input is always routed as feedback
-            if v_role.get(c.src, 2) >= 3 and v_role.get(c.dst, 2) == 0:
+            # Explicit feedback from output/regulator back to upstream nodes is always routed as feedback
+            if (v_role.get(c.src, 2) >= 3 and v_role.get(c.dst, 2) == 0) or (
+                v_role.get(c.src, 2) >= 4 and v_role.get(c.dst, 2) < 4
+            ):
                 back_ids.add(c.cid)
                 continue
             adj[c.src].append(c)
@@ -311,7 +313,7 @@ class HananOrthogonalSolver:
             if not changed:
                 break
 
-        # Role anchoring: keep true inputs at 0 and true outputs at terminal rank
+        # Role anchoring: keep inputs at 0, outputs at terminal rank, and side regulators alongside their target hub
         max_r = max(rank.values(), default=0)
         for vid in vids:
             r_name = v_by_id[vid].role
@@ -319,6 +321,10 @@ class HananOrthogonalSolver:
                 rank[vid] = 0
             elif r_name in {"output", "product"} and not fwd_out.get(vid) and max_r > 0:
                 rank[vid] = max_r
+            elif r_name in {"regulator", "inhibitor"} and not fwd_in.get(vid) and fwd_out.get(vid):
+                tgt_ranks = [rank[t] for t in fwd_out[vid] if t in rank]
+                if tgt_ranks:
+                    rank[vid] = min(tgt_ranks)
 
         # Compact empty gaps
         used = sorted(set(rank.values()))
@@ -581,13 +587,13 @@ class HananOrthogonalSolver:
         style_fill = ws.style_rules.get("node_fill") if isinstance(ws.style_rules, dict) else None
         style_stroke = ws.style_rules.get("node_stroke") if isinstance(ws.style_rules, dict) else None
 
-        # Pre-compute card dimensions with zero text truncation
-        max_em_card = 15.5 if axis is FlowAxis.PORTRAIT else 14.0
+        # Pre-compute card dimensions with zero text truncation and parenthesis-safe wrapping
+        max_em_card = 18.5 if axis is FlowAxis.PORTRAIT else 16.0
         card_dims: dict[str, tuple[float, float, tuple[str, ...]]] = {}
         for v in vertices:
             lines = tuple(TypoCodec.wrap_lines(v.label, max_em_card, max_lines=4))
             widest = max((TypoCodec.visual_width_em(ln) for ln in lines), default=6.0)
-            cw = max(168.0, min(310.0, widest * 15.2 + 48.0))
+            cw = max(168.0, min(340.0, widest * 15.2 + 48.0))
             ch = max(62.0, len(lines) * 23.0 + 30.0)
             card_dims[v.vid] = (cw, ch, lines)
 
@@ -600,7 +606,10 @@ class HananOrthogonalSolver:
         top_margin = 36.0
         bottom_margin = 42.0
 
-        card_gap_x = 58.0 if axis is FlowAxis.PORTRAIT else 96.0
+        has_same_rank_edge = any(
+            ranks.get(c.src) == ranks.get(c.dst) for c in connectors if c.src != c.dst and c.src in ranks and c.dst in ranks
+        )
+        card_gap_x = (92.0 if has_same_rank_edge else 58.0) if axis is FlowAxis.PORTRAIT else 96.0
         card_gap_y = 92.0 if axis is FlowAxis.PORTRAIT else 54.0
 
         # Compute content extents first
@@ -717,7 +726,8 @@ class HananOrthogonalSolver:
             pair_counts[(min(c.src, c.dst), max(c.src, c.dst))] += 1
             if axis is FlowAxis.PORTRAIT:
                 if is_fb:
-                    s_face, d_face = ("right", "right") if sc.box.center.x >= bp.width * 0.5 else ("left", "left")
+                    ref_x = dc.box.center.x if abs(sc.box.center.x - bp.width * 0.5) < 40.0 else (0.5 * (sc.box.center.x + dc.box.center.x))
+                    s_face, d_face = ("right", "right") if ref_x >= bp.width * 0.5 else ("left", "left")
                 elif sc.rank == dc.rank:
                     s_face, d_face = ("right", "left") if sc.box.center.x < dc.box.center.x else ("left", "right")
                 else:
@@ -779,6 +789,37 @@ class HananOrthogonalSolver:
             key=lambda c: (0 if edge_faces[c.cid][2] else 1, -abs(bp.card_by_id[c.dst].rank - bp.card_by_id[c.src].rank), c.cid),
         )
 
+        # Pre-compute crossing-free Manhattan channel tracks for adjacent-layer portrait connectors
+        portrait_mid_y: dict[str, float] = {}
+        if axis is FlowAxis.PORTRAIT:
+            by_gap: dict[int, list[ConnectorRecord]] = defaultdict(list)
+            for c in ordered_conns:
+                _, _, c_fb = edge_faces[c.cid]
+                if not c_fb and bp.card_by_id[c.dst].rank - bp.card_by_id[c.src].rank == 1:
+                    by_gap[bp.card_by_id[c.src].rank].append(c)
+            for r_gap, group in by_gap.items():
+                left_turn = sorted(
+                    [c for c in group if port_coords[(c.cid, "dst")].x < port_coords[(c.cid, "src")].x - 6.0],
+                    key=lambda c: port_coords[(c.cid, "src")].x,
+                )
+                right_turn = sorted(
+                    [c for c in group if port_coords[(c.cid, "dst")].x > port_coords[(c.cid, "src")].x + 6.0],
+                    key=lambda c: -port_coords[(c.cid, "src")].x,
+                )
+                for bucket in (left_turn, right_turn):
+                    nb = len(bucket)
+                    for b_idx, c_item in enumerate(bucket):
+                        ps, pg = port_coords[(c_item.cid, "src")], port_coords[(c_item.cid, "dst")]
+                        lo_y = ps.y + 18.0
+                        hi_y = pg.y - 18.0
+                        if hi_y <= lo_y + 4.0:
+                            portrait_mid_y[c_item.cid] = 0.5 * (ps.y + pg.y)
+                        elif nb == 1:
+                            portrait_mid_y[c_item.cid] = 0.5 * (lo_y + hi_y)
+                        else:
+                            frac = (b_idx + 1) / (nb + 1)
+                            portrait_mid_y[c_item.cid] = lo_y + (hi_y - lo_y) * frac
+
         for c in ordered_conns:
             s_face, d_face, is_fb = edge_faces[c.cid]
             p_start = port_coords[(c.cid, "src")]
@@ -795,7 +836,7 @@ class HananOrthogonalSolver:
                         g_stub = Vec2(p_goal.x, min(g_stub.y, band_by_vid[c.dst].box.y0 - 12.0))
                     if s_face == "bottom" and c.src in band_by_vid:
                         s_stub = Vec2(p_start.x, max(s_stub.y, band_by_vid[c.src].box.y1 + 10.0))
-                    side = "right" if (p_start.x + p_goal.x) >= bp.width else "left"
+                    side = s_face if (is_fb and s_face in {"left", "right"}) else ("right" if (p_start.x + p_goal.x) >= bp.width else "left")
                     lane = gutter_lane_counters[side]
                     gutter_lane_counters[side] += 1
                     rail_x = (bp.width - 34.0 - lane * 16.0) if side == "right" else (34.0 + lane * 16.0)
@@ -812,7 +853,7 @@ class HananOrthogonalSolver:
                 r_key = bp.card_by_id[c.src].rank
                 lane = inter_lane_counter[r_key]
                 inter_lane_counter[r_key] += 1
-                mid_y = 0.5 * (p_start.y + p_goal.y) + ((lane % 5) - 2) * 7.0
+                mid_y = portrait_mid_y.get(c.cid, 0.5 * (p_start.y + p_goal.y) + ((lane % 5) - 2) * 7.0)
                 if abs(p_start.x - p_goal.x) < 6.0:
                     cand_pts = [p_start, Vec2(p_start.x, p_goal.y)]
                 else:

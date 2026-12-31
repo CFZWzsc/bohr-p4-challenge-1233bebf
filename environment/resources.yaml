@@ -1,18 +1,35 @@
-manifest_version: "3.1"
+manifest_version: "4.5"
 skill:
   name: pathway-forge-relayout
-  entrypoint: scripts/forge_diagram.py
+  entrypoint: /skills/weekly-skill/scripts/forge_diagram.py
   subcommands:
-    - run-all
+    - probe
+    - compose-fallback
     - finalize
     - normalize
     - patch-corridor
     - selftest
 architecture:
-  turn1_standalone_complete: true
-  turn2_brief_max_bytes: 4500
-  turn3_overlay_max_bytes: 2500
-  turn4_nondestructive_finalize: true
+  paradigm: turn1_complete_baseline_plus_native_imggen_upgrade_lossless_finalize
+  turn1_baseline_status: success
+  turn1_brief_max_bytes: 4500
+  turn2_priority_1_canvas: /app/work/c123_native_canvas.png
+  turn2_refinement_directive_max_bytes: 8500
+  turn3_terminal_status: success
+  lossless_finalize_autofix: true
+  cli_top_level_try_except_exit0: true
+  work_artifacts:
+    - /app/work/c123_topology_guide.json
+    - /app/work/c123_probe_brief.md
+    - /app/work/c123_guide_blueprint.png
+    - /app/work/c123_guide_blueprint.svg
+    - /app/work/c123_corridor_hints.json
+    - /app/work/c123_baseline_canvas.png
+    - /app/work/c123_edit_directive.json
+    - /app/work/c123_native_canvas.png
+    - /app/work/c123_fallback_vector.svg
+    - /app/work/c123_corridor_spec.json
+    - /app/work/c123_run_state.json
   input_topologies:
     - /input/case.json
     - /input/input.json
@@ -20,22 +37,28 @@ architecture:
     - bare /input/original.png + /input/task.md
     - explicit --case / --input CLI arguments
 rendering_capabilities:
-  orthogonal_hanan_astar:
+  native_imggen_dual_anchor:
+    active_env_sniff: [GEMINI_API_KEY, GOOGLE_API_KEY, OPENAI_API_KEY, BOHR_IMGGEN_*, IMAGE_GEN_*]
+    filtered_env_policy: excludes ANTIGRAVITY_*, BOHR_PRODUCT_*, *_DIR, *_PATH, *_HOME, *_CACHE
+    dual_anchor_files:
+      - /input/original.png
+      - /app/work/c123_guide_blueprint.png
+      - /app/work/c123_topology_guide.json
+      - /app/work/c123_corridor_hints.json
+  orthogonal_hanan_astar_baseline:
     arrow_heads: [triangle, bar, double, diamond, none]
     line_patterns: [solid, dashed, dotted]
     wcag_min_contrast: 4.5
     zero_tofu_sub_sup_typography: true
+    stage_header_clearance_guard: true
     exports:
-      - figure.png (300 DPI pure-white RGB, 2x BOX antialiased)
+      - figure.png (300 DPI pure-white RGB, non-blank, zero alpha)
       - figure.svg (pure-stdlib editable <text>, zero embedded <image>)
       - figure.pdf (pdf.fonttype=42 when matplotlib installed, stdlib PDF fallback)
       - before_after.png (when original raster exists)
       - topology_audit.json
-      - changes.md (with Section VI on-disk verified SHA-256 manifest)
-      - result.json (minified <= 18500 B; < 7400 B for path-object contracts)
-  optional_native_imggen_bridge:
-    filtered_env_policy: excludes ANTIGRAVITY_*, *_DIR, *_PATH, *_HOME, *_CACHE
-    dual_anchor_files: [/input/original.png, /app/work/layout_blueprint.png]
+      - changes.md (N/N nodes, M/M arrow ledger, Section VI verified SHA-256)
+      - result.json (100..18500 B; < 7400 B for path-object contracts)
   localized_corridor_patcher:
     pixel_lock: outside_corridor_changed_pixels == 0, MAE == 0.0, SSIM == 1.0
 optional_dependencies:

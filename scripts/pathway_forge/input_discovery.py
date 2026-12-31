@@ -32,17 +32,53 @@ except ImportError:
 
 
 class RuntimeProbe:
-    """Safely inspects mounted runtime resources and strictly filtered image-gen env flags."""
+    """Safely inspects mounted runtime resources and actively sniffs multimodal/image-gen env vars."""
 
-    EXCLUDED_PREFIXES = ("ANTIGRAVITY_", "BOHR_", "XDG_", "CONDA_", "VIRTUAL_", "PIP_", "PYTHON", "NPM_", "NODE_", "GIT_", "SSH_", "VSCODE_", "WIN", "SYSTEM", "PROGRAM", "COMMON", "LOCAL", "APPDATA", "USER", "HOME", "TEMP", "TMP")
-    EXCLUDED_SUFFIXES = ("_DIR", "_PATH", "_HOME", "_CACHE", "_ROOT", "_BIN", "_LIB", "_SOCK", "_PORT", "_URL", "_HOST", "_FILE", "_EXE")
+    EXCLUDED_PREFIXES = (
+        "ANTIGRAVITY_",
+        "BOHR_PRODUCT_",
+        "XDG_",
+        "CONDA_",
+        "VIRTUAL_",
+        "PIP_",
+        "PYTHON",
+        "NPM_",
+        "NODE_",
+        "GIT_",
+        "SSH_",
+        "VSCODE_",
+        "WIN",
+        "SYSTEM",
+        "PROGRAM",
+        "COMMON",
+        "LOCAL",
+        "APPDATA",
+        "USER",
+        "HOME",
+        "TEMP",
+        "TMP",
+    )
+    EXCLUDED_SUFFIXES = (
+        "_DIR",
+        "_PATH",
+        "_HOME",
+        "_CACHE",
+        "_ROOT",
+        "_BIN",
+        "_LIB",
+        "_SOCK",
+        "_PORT",
+        "_FILE",
+        "_EXE",
+    )
     IMGGEN_ENV_WHITELIST = frozenset(
         {
-            "OPENAI_API_KEY",
             "GEMINI_API_KEY",
             "GOOGLE_API_KEY",
+            "OPENAI_API_KEY",
             "IMGGEN_API_KEY",
             "IMAGE_GEN_API_KEY",
+            "BOHR_IMGGEN_API_KEY",
             "DOUBAO_IMAGE_API_KEY",
             "ARK_API_KEY",
             "DASHSCOPE_API_KEY",
@@ -52,7 +88,31 @@ class RuntimeProbe:
             "BFL_API_KEY",
         }
     )
-    IMGGEN_RESOURCE_KEYWORDS = ("image-gen", "imggen", "image_edit", "gpt-image", "imagen", "seedream", "flux", "dall-e", "nano-banana", "qwen-image")
+    IMGGEN_ENV_PREFIXES = (
+        "BOHR_IMGGEN_",
+        "IMAGE_GEN_",
+        "IMGGEN_",
+        "GEMINI_IMAGE_",
+        "NANO_BANANA_",
+    )
+    IMGGEN_RESOURCE_KEYWORDS = (
+        "image-gen",
+        "imggen",
+        "image_edit",
+        "edit_image",
+        "generate_image",
+        "image_generation",
+        "inpaint",
+        "gpt-image",
+        "imagen",
+        "gemini",
+        "seedream",
+        "flux",
+        "dall-e",
+        "nano-banana",
+        "nano_banana",
+        "qwen-image",
+    )
     REDACT_KV_RE = re.compile(r"(?i)((?:api[_-]?key|secret|token|password|passwd|credential)\s*[:=]\s*['\"]?)([^'\"\s,;}{]{8,})")
     REDACT_BEARER_RE = re.compile(r"(?i)(authorization\s*[:=]\s*['\"]?\w+\s+)([A-Za-z0-9._\-]{12,})")
 
@@ -65,9 +125,11 @@ class RuntimeProbe:
     @classmethod
     def is_excluded_env_name(cls, key: str) -> bool:
         up = key.upper().strip()
-        if any(up.startswith(p) for p in cls.EXCLUDED_PREFIXES):
-            return True
         if any(up.endswith(s) for s in cls.EXCLUDED_SUFFIXES):
+            return True
+        if up in cls.IMGGEN_ENV_WHITELIST or any(up.startswith(p) for p in cls.IMGGEN_ENV_PREFIXES):
+            return False
+        if any(up.startswith(p) for p in cls.EXCLUDED_PREFIXES):
             return True
         return False
 
@@ -79,7 +141,8 @@ class RuntimeProbe:
             up = k.upper().strip()
             if cls.is_excluded_env_name(up):
                 continue
-            if up not in cls.IMGGEN_ENV_WHITELIST:
+            is_match = (up in cls.IMGGEN_ENV_WHITELIST) or any(up.startswith(p) for p in cls.IMGGEN_ENV_PREFIXES)
+            if not is_match:
                 continue
             if str(v or "").strip():
                 detected.append(up)
@@ -116,8 +179,11 @@ class RuntimeProbe:
                         mounted_imggen = True
 
         env_keys = cls.filter_imggen_env(env_map)
+        has_gemini = "GEMINI_API_KEY" in env_keys
+        has_multimodal = bool(mounted_imggen or env_keys)
         return {
-            "native_imggen_mounted": bool(mounted_imggen or env_keys),
+            "native_imggen_mounted": has_multimodal,
+            "gemini_api_key_detected": has_gemini,
             "imggen_env_keys_detected": env_keys,
             "resources_yaml_found": bool(yaml_snippets),
             "resources_yaml_summary": "\n".join(yaml_snippets)[:1400],
@@ -534,6 +600,7 @@ class SvgTopologyParser:
                         "ms": el.attrib.get("marker-start") or "",
                         "me": el.attrib.get("marker-end") or "",
                         "dash": el.attrib.get("stroke-dasharray") or "",
+                        "kind": el.attrib.get("data-kind") or "",
                     }
                 )
             elif tg == "polyline":
@@ -547,6 +614,7 @@ class SvgTopologyParser:
                             "ms": el.attrib.get("marker-start") or "",
                             "me": el.attrib.get("marker-end") or "",
                             "dash": el.attrib.get("stroke-dasharray") or "",
+                            "kind": el.attrib.get("data-kind") or "",
                         }
                     )
             elif tg == "path":
@@ -560,6 +628,7 @@ class SvgTopologyParser:
                             "ms": el.attrib.get("marker-start") or "",
                             "me": el.attrib.get("marker-end") or "",
                             "dash": el.attrib.get("stroke-dasharray") or "",
+                            "kind": el.attrib.get("data-kind") or "",
                         }
                     )
 
@@ -607,15 +676,31 @@ class SvgTopologyParser:
             t_id, d1 = nearest_box(*ln["p1"])
             if not s_id or not t_id or s_id == t_id:
                 continue
-            cid = ln["id"] or f"E{idx}"
+            cid = (ln["id"].replace("edge-", "").strip() if ln["id"] else "") or f"E{idx}"
             ms, me, dsh = ln["ms"].lower(), ln["me"].lower(), ln["dash"].strip()
+            kind_hint = (ln.get("kind") or "").strip().lower()
             dash = StrokeDash.DOTTED if (dsh and any(t in dsh for t in ("2,", "3,", "2 ", "3 "))) else (StrokeDash.DASHED if dsh else StrokeDash.SOLID)
-            tip = TipKind.TBAR if ("bar" in me or "tbar" in me or "inhib" in me) else (TipKind.DIAMOND if "diamond" in me else TipKind.TRIANGLE)
+            if kind_hint in SemanticMapper.SEMANTIC_TABLE:
+                sem_h, tip_h, dash_h, sym_h = SemanticMapper.SEMANTIC_TABLE[kind_hint]
+                tip = tip_h
+                if dash is StrokeDash.SOLID:
+                    dash = dash_h
+                semantic = sem_h
+                symmetric = sym_h
+            else:
+                tip = TipKind.TBAR if ("bar" in me or "tbar" in me or "inhib" in me) else (TipKind.DIAMOND if "diamond" in me else TipKind.TRIANGLE)
+                semantic = "inhibition" if tip is TipKind.TBAR else "activation"
+                symmetric = False
             observed, verdict, sev, fixed = "target", "verified", "info", False
+            prior_s, prior_d = s_id, t_id
             if ms and not me:
+                prior_s, prior_d = t_id, s_id
                 observed, verdict, sev, fixed = "source", "reversed_arrow_fixed", "critical", True
                 audits.append(AuditItem(AuditTag.REVERSED, f"SVG 边 {cid} 使用 marker-start 反向箭尖，已校正为 {s_id}->{t_id}", cid, t_id, "critical"))
-            elif not ms and not me:
+            elif ms and me and tip is not TipKind.DOUBLE:
+                observed, verdict, sev, fixed = "both", "duplicate_arrowhead_cleaned", "major", True
+                audits.append(AuditItem(AuditTag.REDUNDANT_DOUBLE, f"SVG 边 {cid} 误加双端箭尖，已清理为单向 {s_id}->{t_id}", cid, t_id, "major"))
+            elif not ms and not me and not symmetric:
                 observed, verdict, sev, fixed = "none", "missing_arrowhead_restored", "major", True
                 audits.append(AuditItem(AuditTag.MISSING_TIP, f"SVG 边 {cid} 缺少箭尖标记，已补全", cid, t_id, "major"))
             elif max(d0, d1) > 14.0:
@@ -623,8 +708,9 @@ class SvgTopologyParser:
                 audits.append(AuditItem(AuditTag.DETACHED_ENDPOINT, f"SVG 边 {cid} 端点悬空（gap={max(d0, d1):.1f}px > 14px），已重连", cid, t_id, "critical"))
             connectors.append(
                 ConnectorRecord(
-                    cid=cid, src=s_id, dst=t_id, semantic="inhibition" if tip is TipKind.TBAR else "activation",
-                    tip=tip, dash=dash, observed_state=observed, evidence="svg_dom", verdict=verdict, severity=sev, corrected=fixed,
+                    cid=cid, src=s_id, dst=t_id, semantic=semantic,
+                    tip=tip, dash=dash, symmetric=symmetric, prior_src=prior_s, prior_dst=prior_d,
+                    observed_state=observed, evidence="svg_dom", verdict=verdict, severity=sev, corrected=fixed,
                 )
             )
 
@@ -1016,7 +1102,7 @@ class TopologyIngestor:
             if v or c:
                 ws.vertices, ws.connectors, ws.audit_items = v, c, a
 
-        if meta_title and (ws.title.startswith("Scientific Pathway") or not case_obj.get("title")):
+        if meta_title:
             ws.title = meta_title
         elif not case_obj.get("title") and ws.task_text:
             for ln in ws.task_text.splitlines():
@@ -1028,6 +1114,11 @@ class TopologyIngestor:
         cls._augment_defects_from_task(ws)
 
         img_stats, palette = RasterInspector.inspect(ws.original_image)
+        if ws.original_image is not None and (img_stats.get("width", 0) <= 0 or img_stats.get("height", 0) <= 0):
+            ws.original_image = None
+            ws.notices.append("corrupt_raster_image")
+            img_stats = {}
+            palette = []
         ws.baseline_stats.update(img_stats)
         ws.palette_hexes = palette
 

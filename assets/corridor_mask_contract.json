@@ -1,19 +1,23 @@
 {
-  "contract_version": "3.1",
-  "turn3_agent_overlay_schema": {
-    "target_file": "/app/work/agent_overlay.json",
-    "max_bytes": 2500,
+  "contract_version": "4.0",
+  "turn2_fallback_directive_schema": {
+    "target_file": "/app/work/c123_edit_directive.json",
+    "max_bytes": 8500,
+    "hard_cap_bytes": 10500,
     "example": {
-      "title": "Optional refined Chinese/English title",
+      "title": "Verified diagram title",
       "target_orientation": "portrait",
-      "summary_zh": "Optional concise Chinese summary",
-      "notes": ["Optional reviewer note"],
+      "verified_node_count": 7,
+      "verified_edge_count": 7,
+      "stage_header_clearance_ok": true,
+      "summary_zh": "Verified all N/N nodes and corrected reversed/missing/redundant arrows.",
+      "notes": ["Converging hub ports separated cleanly"],
       "node_updates": [{"id": "S4", "label": "Refined verbatim label", "role": "hub", "stage": "成核调控"}],
       "edge_updates": [{"id": "C3", "source": "S2", "target": "S4", "head_style": "triangle", "line_pattern": "solid", "label": "应力集中", "was_corrected": true}]
     }
   },
   "corridor_patch_schema": {
-    "command": "python3 -B /skills/weekly-skill/scripts/forge_diagram.py patch-corridor --base /input/original.png --plan /app/work/corridor_plan.json --out /app/output/figure.png",
+    "command": "python3 -B /skills/weekly-skill/scripts/forge_diagram.py patch-corridor --base /input/original.png --plan /app/work/c123_corridor_spec.json --out /app/work/c123_native_canvas.png",
     "pixel_lock": "All pixels outside erase_rect remain bit-exact (MAE=0.0, SSIM=1.0).",
     "corridors": [
       {

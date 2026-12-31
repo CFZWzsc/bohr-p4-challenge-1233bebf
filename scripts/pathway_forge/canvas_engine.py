@@ -155,6 +155,34 @@ class FontRack:
             bb = draw.textbbox((0, 0), run.text, font=fnt)
             cur_x += max(0.0, float(bb[2] - bb[0]))
 
+    def draw_left_line(
+        self,
+        draw: Any,
+        x0: float,
+        cy: float,
+        text: str,
+        base_px: int,
+        fill_rgb: tuple[int, int, int],
+        bold: bool = False,
+    ) -> None:
+        runs = TypoCodec.split_runs(text)
+        _, tot_h = self.measure_line(draw, text, base_px, bold=bold)
+        cur_x = x0
+        base_y = cy - 0.5 * tot_h
+        for run in runs:
+            f_kind = "cjk" if run.is_cjk else ("bold" if bold else "latin")
+            r_px = int(round(base_px * (0.72 if run.script != "normal" else 1.0)))
+            fnt = self.font_for(f_kind, r_px)
+            if run.script == "sub":
+                y_off = base_y + base_px * 0.34
+            elif run.script == "sup":
+                y_off = base_y - base_px * 0.10
+            else:
+                y_off = base_y
+            draw.text((cur_x, y_off), run.text, font=fnt, fill=fill_rgb)
+            bb = draw.textbbox((0, 0), run.text, font=fnt)
+            cur_x += max(0.0, float(bb[2] - bb[0]))
+
 
 class ArrowGeometry:
     """Computes exact head polygons and shortened shaft endpoints for all 5 arrow tip grammars."""
@@ -286,7 +314,9 @@ class SvgWriter:
         parts.append('  <g id="layer-nodes">')
         for pc in bp.cards:
             b = pc.box
-            parts.append(f'    <g id="node-{xml_escape(pc.vid)}" data-role="{xml_escape(pc.role)}">')
+            lbl_attr = xml_escape(pc.label, {'"': "&quot;"})
+            parts.append(f'    <g id="node-{xml_escape(pc.vid)}" data-role="{xml_escape(pc.role)}" data-label="{lbl_attr}">')
+            parts.append(f"      <title>{xml_escape(pc.label)}</title>")
             parts.append(f'      <rect x="{b.x0 + 2.5:.1f}" y="{b.y0 + 3.0:.1f}" width="{b.width:.1f}" height="{b.height:.1f}" rx="10" ry="10" fill="#E2E8F0"/>')
             parts.append(f'      <rect x="{b.x0:.1f}" y="{b.y0:.1f}" width="{b.width:.1f}" height="{b.height:.1f}" rx="10" ry="10" fill="{pc.fill_hex}" stroke="{pc.border_hex}" stroke-width="2.0"/>')
             parts.append(f'      <rect x="{b.x0:.1f}" y="{b.y0:.1f}" width="7.5" height="{b.height:.1f}" rx="3" ry="3" fill="{pc.accent_hex}"/>')
@@ -590,8 +620,7 @@ class RasterStudio:
                 draw.polygon([(p.x, p.y) for p in ArrowGeometry.triangle_poly(Vec2(x - 2 * sc, y), -1.0, 0.0, 8 * sc, 4 * sc)], fill=rgb)
             elif tip is TipKind.DIAMOND:
                 draw.polygon([(p.x, p.y) for p in ArrowGeometry.diamond_poly(Vec2(x + 34 * sc, y), 1.0, 0.0, 10 * sc, 4.5 * sc)], fill=rgb)
-            f_lg = rack.font_for("cjk", int(round(12 * sc)))
-            draw.text((x + 42 * sc, y - 8 * sc), label, font=f_lg, fill=(30, 41, 59))
+            rack.draw_left_line(draw, x + 42 * sc, y, label, int(round(12 * sc)), (30, 41, 59), bold=False)
 
         resamp = getattr(getattr(_PILImage, "Resampling", _PILImage), "BOX", getattr(_PILImage, "LANCZOS", 1))
         final_img = img.resize((bp.width, bp.height), resamp)
@@ -746,15 +775,18 @@ class RasterSanitizer:
                 "sha256": PathHygiene.sha256_file(dst_path),
             }
 
-        with _PILImage.open(src_path) as raw:
-            had_alpha = raw.mode in {"RGBA", "LA"} or ("transparency" in raw.info)
-            if raw.mode in {"RGBA", "LA"}:
-                bg = _PILImage.new("RGB", raw.size, (255, 255, 255))
-                rgba = raw.convert("RGBA")
-                bg.paste(rgba, mask=rgba.split()[3])
-                rgb = bg
-            else:
-                rgb = raw.convert("RGB")
+        try:
+            with _PILImage.open(src_path) as raw:
+                had_alpha = raw.mode in {"RGBA", "LA"} or ("transparency" in raw.info)
+                if raw.mode in {"RGBA", "LA"}:
+                    bg = _PILImage.new("RGB", raw.size, (255, 255, 255))
+                    rgba = raw.convert("RGBA")
+                    bg.paste(rgba, mask=rgba.split()[3])
+                    rgb = bg
+                else:
+                    rgb = raw.convert("RGB")
+        except Exception as exc:
+            return {"ok": False, "exists": True, "non_blank": False, "error": f"unreadable_image:{type(exc).__name__}"}
 
         clipped_before = cls._border_has_ink(rgb, band=2)
         auto_padded = 0
